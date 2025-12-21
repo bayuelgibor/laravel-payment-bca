@@ -1,467 +1,116 @@
-# elgibor-solution/laravel-payment-bca
+# Laravel BCA OpenAPI VA Client
 
-Namespace: `ESolution\BCAPayment`
+Production-ready Laravel 11 / PHP 8.3 package for **BCA OpenAPI Virtual Account** (bill presentment + payment flag + optional payment status). Namespace: `ESolution\BCAPayment`.
 
-Laravel package to integrate **BCA Virtual Account / eCollection** and **BCA QRIS SNAP BI (MPM)** with:
-
-- ✅ VA: create, update, inquiry
-- ✅ QRIS SNAP BI (Dynamic QR MPM + Inquiry)
-- ✅ Access Token B2B (SNAP)
-- ✅ X-SIGNATURE (HMAC / RSA)
-- ✅ Webhook payment notification
-- ✅ Audit trail ke DB (request/response)
-- ✅ Error handling granular (kode BCA)
-- ✅ DB Config (override config file)
-- ✅ Mirror billing + reconcile (scheduler)
-- ✅ Events: `BcaPaymentReceived`, `BcaBillingPaid`, `BcaBillingExpired`
-- ✅ Unit tests (Orchestra), Postman collection
-
----
-
-## 📦 Installation
+## Installation
 
 ```bash
 composer require elgibor-solution/laravel-payment-bca
+php artisan vendor:publish --provider="ESolution\\BCAPayment\\BcaServiceProvider" --tag=bca-config
 ```
 
-Publish config & migration:
+## Configuration
 
-```bash
-php artisan vendor:publish --provider="ESolution\BCAPayment\BCAPaymentServiceProvider"
-php artisan vendor:publish --provider="ESolution\BCAPayment\BCAPaymentServiceProvider" --tag=bca-migrations
-php artisan migrate
-```
+Config lives at `config/bca.php` (aliased to `config/bca-openapi.php`). Keys:
 
----
+- `base_url` (prod) / `base_url_staging` (sandbox) — defaults: `https://api.klikbca.com` / `https://devapi.klikbca.com`
+- `client_id`, `client_secret`, `private_key` (PEM)
+- `channel_id`, `partner_id`, optional `origin`
+- `timeout`, `connect_timeout`, `retry_times`, `retry_sleep_ms`
+- `token_cache_ttl_seconds` (default 900), `retry_on_codes` (default `5002600` for payment status retry)
+- `debug` toggles staging base URL
 
-## ⚙️ Configuration
-
-File utama konfigurasi: **`config/bca.php`**
-
-### ENV minimal
+Environment example:
 
 ```env
-# General BCA
-BCA_HOSTNAME=api.bca-ecollection.com
-BCA_HOSTNAME_STAGING=apibeta.bca-ecollection.com
-BCA_PORT=443
-BCA_ORIGIN=https://your-domain.com
-BCA_CLIENT_ID=your_bca_client_id
-BCA_TIMEOUT=15
-BCA_VERIFY_SSL=true
-BCA_DEBUG=true        # true = sandbox / staging
-
-# ==== QRIS SNAP / SNAP BI ====
-BCA_SNAP_BASE_URL=https://merchant-api.qris-bca.com/apisnap
-BCA_SNAP_BASE_URL_STAGING=https://qris-merchant-api.spesandbox.com/apisnap
-BCA_SNAP_CLIENT_ID=your_snap_client_id
-BCA_SNAP_CLIENT_KEY=your_snap_client_key
-BCA_SNAP_CLIENT_SECRET=your_snap_client_secret
-BCA_SNAP_PARTNER_ID=your_partner_id
-BCA_SNAP_VERSION=v1.0
-BCA_SNAP_PRIVATE_KEY_PATH=/full/path/to/private_key.pem
-BCA_SNAP_SIGNATURE_TYPE=1   # 1=HMAC+Token, 2=RSA no token
-
-# ==== QRIS Merchant Info ====
-BCA_QRIS_MERCHANT_ID=00007100010926
-BCA_QRIS_TERMINAL_ID=213141251124
-BCA_QRIS_PATH_GENERATE_QR=/v1.0/debit/payment-qr/qr-mpm
-BCA_QRIS_PATH_QUERY_PAYMENT=/v1.0/debit/payment-qr/qr-mpm/status
-BCA_QRIS_PATH_ACCESS_TOKEN=/access-token/b2b
+BCA_BASE_URL=https://api.klikbca.com
+BCA_BASE_URL_STAGING=https://devapi.klikbca.com
+BCA_CLIENT_ID=your_client_id
+BCA_CLIENT_SECRET=your_symmetric_secret
+BCA_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----..."
+BCA_CHANNEL_ID=95231
+BCA_PARTNER_ID=12345
+BCA_ORIGIN=https://merchant.example
+BCA_DEBUG=false
 ```
 
-### Potongan `config/bca.php` (versi baru)
+### Runtime config
+
+- Override defaults globally: `Bca::config([...])` or `Bca::setDefaultConfig([...])`.
+- Per-call overrides: `Bca::withConfig([...])` or `Bca::withBaseUrl($url)` returning a client instance.
+- Debug staging per call: `Bca::withConfig(['debug' => true])`.
+
+## Usage
 
 ```php
-return [
-    'hostname' => env('BCA_HOSTNAME', 'api.bca-ecollection.com'),
-    'hostname_staging' => env('BCA_HOSTNAME_STAGING', 'apibeta.bca-ecollection.com'),
-    'port' => (int) env('BCA_PORT', 443),
-    'origin' => env('BCA_ORIGIN', 'your-origin'),
-    'client_id' => env('BCA_CLIENT_ID', '320'),
-    'timeout' => (int) env('BCA_TIMEOUT', 15),
-    'verify_ssl' => (bool) env('BCA_VERIFY_SSL', true),
+use ESolution\BCAPayment\Facades\Bca;
 
-    'debug' => (bool) env('BCA_DEBUG', false),
+// Access token (cached per client_id + base URL)
+$token = Bca::token();
 
-    'snap' => [
-        'base_url' => env('BCA_SNAP_BASE_URL', 'https://merchant-api.qris-bca.com/apisnap'),
-        'base_url_staging' => env('BCA_SNAP_BASE_URL_STAGING', 'https://qris-merchant-api.spesandbox.com/apisnap'),
-        'version' => env('BCA_SNAP_VERSION', 'v1.0'),
-        'client_id' => env('BCA_SNAP_CLIENT_ID', env('BCA_CLIENT_ID')),
-        'client_key' => env('BCA_SNAP_CLIENT_KEY', env('BCA_CLIENT_ID')),
-        'client_secret' => env('BCA_SNAP_CLIENT_SECRET', ''),
-        'partner_id' => env('BCA_SNAP_PARTNER_ID', ''),
-        'private_key_path' => env('BCA_SNAP_PRIVATE_KEY_PATH', storage_path('app/bca/snap_private_key.pem')),
-        'public_key_path' => env('BCA_SNAP_PUBLIC_KEY_PATH', storage_path('app/bca/snap_public_key.pem')),
-        'signature_type' => (int) env('BCA_SNAP_SIGNATURE_TYPE', 1),
-        'timeout' => (int) env('BCA_SNAP_TIMEOUT', env('BCA_TIMEOUT', 15)),
-        'verify_ssl' => (bool) env('BCA_SNAP_VERIFY_SSL', env('BCA_VERIFY_SSL', true)),
-    ],
-
-    'routes' => [
-        'prefix' => env('BCA_ROUTE_PREFIX', ''),
-        'middleware' => ['api'],
-    ],
-
-    'qris' => [
-        'merchant_id' => env('BCA_QRIS_MERCHANT_ID', ''),
-        'terminal_id' => env('BCA_QRIS_TERMINAL_ID', ''),
-        'path_access_token'  => env('BCA_QRIS_PATH_ACCESS_TOKEN', '/access-token/b2b'),
-        'path_generate_qr'   => env('BCA_QRIS_PATH_GENERATE_QR', '/v1.0/debit/payment-qr/qr-mpm'),
-        'path_query_payment' => env('BCA_QRIS_PATH_QUERY_PAYMENT', '/v1.0/debit/payment-qr/qr-mpm/status'),
-        // fallback lama
-        'path_create_dynamic' => '/qris/create',
-        'path_inquiry_status' => '/qris/inquiry',
-    ],
-
-    'schedule' => [
-        'enabled' => env('BCA_SCHEDULE_ENABLED', false),
-        'cron' => env('BCA_SCHEDULE_CRON', '*/5 * * * *'),
-    ],
-];
-```
-
-> ⚠️ **Catatan:** Untuk VA / eCollection masih memakai mekanisme lama (BcaEnc). SNAP BI khusus untuk channel `qris`.
-
----
-
-## 🧱 Arsitektur Singkat
-
-| Class                      | Fungsi                                               |
-| -------------------------- | ---------------------------------------------------- |
-| `BaseClient`               | HTTP client, logger, routing ke host BCA (VA / SNAP) |
-| `BcaVaClient`              | Integrasi BCA Virtual Account / eCollection          |
-| `BcaQrisClient`            | Integrasi BCA QRIS SNAP BI (generate QR & inquiry)   |
-| `BcaSnapAuth`              | Access Token B2B, X-SIGNATURE (HMAC / RSA)           |
-| `BcaEnc`                   | Enkripsi / dekripsi payload BCA VA                   |
-| `BcaPaymentLog`            | Audit trail request/response                         |
-| `BcaBilling`               | Mirror data billing VA di DB                         |
-| Event `BcaPaymentReceived` | Dikirim saat ada webhook payment                     |
-| Event `BcaBillingPaid`     | Dikirim saat VA sukses dibayar                       |
-| Event `BcaBillingExpired`  | Dikirim saat VA kedaluwarsa                          |
-
----
-
-## 🧾 Penggunaan BCA VA / eCollection
-
-### 1. Persiapan data kredensial
-
-Untuk VA, kamu akan menerima dari BCA:
-
-- `client_id`
-- `secret_key` (kadang disebut `client_secret` atau `api_key` di dokumen lama)
-- Prefix billing (optional, tergantung setup)
-
-**Saran:** simpan di `.env` kamu sendiri:
-
-```env
-BCA_VA_CLIENT_ID=your_va_client_id
-BCA_VA_SECRET=your_va_secret_key
-BCA_VA_PREFIX=SAAS   # contoh prefix untuk nomor VA
-```
-
-Dan di `config/services.php` (opsional):
-
-```php
-'bca_va' => [
-    'client_id' => env('BCA_VA_CLIENT_ID', env('BCA_CLIENT_ID')),
-    'secret' => env('BCA_VA_SECRET', ''),
-    'prefix' => env('BCA_VA_PREFIX', ''),
-],
-```
-
-### 2. Membuat VA (Create Billing)
-
-```php
-use ESolution\BCAPayment\Clients\BcaVaClient;
-
-$clientId = config('services.bca_va.client_id');   // atau config('bca.client_id')
-$secret   = config('services.bca_va.secret');
-$prefix   = config('services.bca_va.prefix', '');
-
-$client = app(BcaVaClient::class);
-
-$response = $client->createVa([
-    'type'           => 'createbilling',
-    'client_id'      => $clientId,
-    'trx_id'         => 'INV-2025-0001',   // unique per invoice
-    'trx_amount'     => '150000',          // tanpa desimal
-    'billing_type'   => 'c',               // 'c' = closed / fixed amount
-    'customer_name'  => 'PT Pelanggan Makmur',
-    'customer_email' => 'finance@pelanggan.com',
-    'customer_phone' => '08123456789',
-    'datetime_expired' => '2025-12-31 23:59:00',
-    'description'    => 'Tagihan langganan SaaS bulan Desember 2025',
-], $clientId, $prefix, $secret);
-```
-
-Paket ini akan otomatis:
-
-- Meng-enkripsi payload
-- Memanggil endpoint BCA eCollection
-- Menyimpan / mengupdate data ke tabel `bca_billings` via model `BcaBilling`:
-  - `trx_id`
-  - `virtual_account`
-  - `trx_amount`
-  - `customer_name` / `customer_email` / `customer_phone`
-  - `billing_type`
-  - `description`
-  - `expired_at`
-
-### 3. Update VA (Update Billing)
-
-```php
-$response = $client->updateVa([
-    'type'           => 'updatebilling',
-    'client_id'      => $clientId,
-    'trx_id'         => 'INV-2025-0001',
-    'trx_amount'     => '200000',
-    'customer_name'  => 'PT Pelanggan Makmur',
-    'customer_email' => 'finance@pelanggan.com',
-    'customer_phone' => '08123456789',
-    'billing_type'   => 'c',
-    'description'    => 'Update nominal tagihan',
-    'datetime_expired' => '2026-01-15 23:59:00',
-], $clientId, $prefix, $secret);
-```
-
-### 4. Inquiry VA (Cek Status Billing)
-
-```php
-$response = $client->inquiryVa('INV-2025-0001', $clientId, $prefix, $secret);
-
-// Contoh akses data:
-$status   = $response['status'] ?? null;
-$paidAmt  = $response['payment_amount'] ?? null;
-```
-
----
-
-## 🔔 Webhook Payment Notification (VA)
-
-Paket ini menyediakan route webhook default untuk notifikasi pembayaran BCA VA.
-
-### 1. Route
-
-Setelah publish config, route default:
-
-```text
-POST /bca/va/payment-notification
-```
-
-Route ini:
-
-- Memverifikasi dan mendekripsi payload
-- Menyimpan log ke `bca_payment_logs`
-- Mengupdate status `BcaBilling`
-- Mem-broadcast event `BcaPaymentReceived`
-
-### 2. Contoh Listener
-
-Daftarkan listener di `EventServiceProvider`:
-
-```php
-protected $listen = [
-    \ESolution\BCAPayment\Events\BcaPaymentReceived::class => [
-        \App\Listeners\HandleBcaPaymentReceived::class,
-    ],
-];
-```
-
-Contoh listener sederhana:
-
-```php
-namespace App\Listeners;
-
-use ESolution\BCAPayment\Events\BcaPaymentReceived;
-
-class HandleBcaPaymentReceived
-{
-    public function handle(BcaPaymentReceived $event)
-    {
-        $payload = $event->payload;
-
-        // contoh: tandai invoice sebagai paid
-        $trxId = $payload['trx_id'] ?? null;
-
-        if ($trxId) {
-            // update invoice internal kamu di sini
-        }
-    }
-}
-```
-
----
-
-## 🕒 Scheduler & Reconcile
-
-Aktifkan scheduler di `.env`:
-
-```env
-BCA_SCHEDULE_ENABLED=true
-BCA_SCHEDULE_CRON=*/5 * * * *   # setiap 5 menit
-```
-
-Tambahkan ke `app/Console/Kernel.php`:
-
-```php
-protected function schedule(Schedule $schedule)
-{
-    if (config('bca.schedule.enabled')) {
-        $schedule->command('bca:reconcile')->cron(config('bca.schedule.cron'));
-    }
-}
-```
-
-Jalankan manual:
-
-```bash
-php artisan bca:reconcile
-```
-
----
-
-## 💳 Penggunaan BCA QRIS SNAP BI (MPM)
-
-### 1. Inisialisasi Client
-
-```php
-use ESolution\BCAPayment\Clients\BcaQrisClient;
-
-$qris = new BcaQrisClient();
-```
-
-### 2. Generate Dynamic QR (MPM)
-
-```php
-$response = $qris->generateQr([
-    'partnerReferenceNo' => 'INV-2025-0001',
-    'amount' => [
-        'value' => '15000.00',
-        'currency' => 'IDR',
-    ],
-    'merchantId'    => config('bca.qris.merchant_id'),
-    'terminalId'    => config('bca.qris.terminal_id'),
-    'validityPeriod'=> '2025-12-31T23:59:00+07:00',
-    'additionalInfo'=> [
-        'additionalData' => 'Tagihan SaaS Desember 2025',
-    ],
+// Inquiry (Bill Presentment)
+$inquiry = Bca::withConfig(['debug' => true])->inquiry([
+    'partnerServiceId' => '123',
+    'customerNo' => '987654',
+    'virtualAccountNo' => '123987654',
+    'trxDateInit' => now()->toIso8601String(),
+    'channelCode' => '6011',
+    'amount' => ['value' => '10000', 'currency' => 'IDR'],
+    'inquiryRequestId' => 'REQ-1',
 ]);
 
-$qrContent = $response['qrContent'] ?? null;
-```
-
-### 3. Inquiry Payment (MPM Query Payment)
-
-```php
-// cukup dengan partnerReferenceNo
-$response = $qris->queryPayment('INV-2025-0001');
-
-// atau dengan payload lengkap
-$response = $qris->queryPayment([
-    'partnerReferenceNo' => 'INV-2025-0001',
+// Payment Flag
+$payment = Bca::payment([
+    'partnerServiceId' => '123',
+    'customerNo' => '987654',
+    'virtualAccountNo' => '123987654',
+    'virtualAccountName' => 'John Doe',
+    'paymentRequestId' => 'PAY-1', // should match inquiryRequestId when retrying
+    'channelCode' => '6011',
+    'paidAmount' => ['value' => '10000', 'currency' => 'IDR'],
+    'totalAmount' => ['value' => '10000', 'currency' => 'IDR'],
+    'trxDateTime' => now()->toIso8601String(),
+    'flagAdvise' => 'N', // N=new, Y=retry
 ]);
 
-$status = $response['responseCode'] ?? null;
+// Payment Status (optional)
+$status = Bca::paymentStatus([
+    'partnerServiceId' => '123',
+    'customerNo' => '987654',
+    'virtualAccountNo' => '123987654',
+    'inquiryRequestId' => 'REQ-1',
+    'paymentRequestId' => 'PAY-1',
+]);
 ```
 
-> `BcaQrisClient::createDynamic()` dan `BcaQrisClient::inquiryStatus()` masih ada sebagai alias untuk kompatibilitas mundur, namun disarankan pindah ke `generateQr()` dan `queryPayment()`.
+All transaction calls accept an optional second argument to override headers (e.g. provide your own `X-EXTERNAL-ID`). The package auto-generates a numeric `X-EXTERNAL-ID` (<=36 chars), and always sends `CHANNEL-ID`, `X-PARTNER-ID`, and optional `ORIGIN`.
 
----
+## Endpoints (fixed)
 
-## 🔑 Access Token B2B SNAP
+- Token: `POST /openapi/v1.0/access-token/b2b`
+- Inquiry: `POST /openapi/v1.0/transfer-va/inquiry`
+- Payment: `POST /openapi/v1.0/transfer-va/payment`
+- Payment Status: `POST /openapi/v1.0/transfer-va/status`
 
-Access Token (`../{version}/access-token/b2b`) diambil otomatis oleh `BaseClient` ketika:
+## Signatures (overview)
 
-- Channel = `qris`
-- `signature_type = 1` (Symmetric Signature with Get Token)
+- **Token (asymmetric RSA SHA256):** String to sign = `client_id|X-TIMESTAMP`. Headers: `X-TIMESTAMP`, `X-CLIENT-KEY`, `X-SIGNATURE`.
+- **Transactions (HMAC SHA-512):**
+  - String to sign = `HTTPMethod:RelativeUrl:AccessToken:lowercase(sha256(minified_body)):Timestamp`
+  - `RelativeUrl` starts with `/` and includes sorted query params.
+  - Body is JSON-minified; empty body => empty string hashed.
+  - Header set includes `Authorization: Bearer {token}`, `X-TIMESTAMP`, `X-SIGNATURE`, `X-EXTERNAL-ID`, `CHANNEL-ID`, `X-PARTNER-ID`, optional `ORIGIN`.
 
-Token disimpan di Laravel Cache.
+## Notes
 
-Jika ingin ambil manual:
+- Bill Presentment (Inquiry) and Payment Flag must be used together; Payment Status is optional and marks code `5002600` as retryable by default.
+- Tokens are cached using `client_id` + base URL hash with a safety buffer to avoid near-expiry calls.
+- HTTP client uses Laravel `Http` with configurable timeouts and retries; secrets are never logged.
 
-```php
-use ESolution\BCAPayment\Services\BcaSnapAuth;
+## Testing
 
-$token = BcaSnapAuth::getAccessToken();
-```
-
----
-
-## 🔐 X-SIGNATURE (HMAC / RSA)
-
-Implementasi mengikuti dokumen **MPM – BCA QR ACQUIRING MERCHANT API SNAP BI v1.5.5**.
-
-### Signature Type 1 – Symmetric (HMAC SHA512)
-
-```text
-stringToSign =
-  HTTPMethod + ":" +
-  EndpointUrl + ":" +
-  AccessToken + ":" +
-  Lowercase(HexEncode(SHA-256(minify(RequestBody)))) + ":" +
-  TimeStamp
-```
-
-Header:
-
-- `X-SIGNATURE = HMAC_SHA512(clientSecret, stringToSign)`
-- `Authorization: Bearer {accessToken}`
-
-### Signature Type 2 – Asymmetric (RSA SHA256)
-
-```text
-stringToSign =
-  HTTPMethod + ":" +
-  EndpointUrl + ":" +
-  Lowercase(HexEncode(SHA-256(minify(RequestBody)))) + ":" +
-  TimeStamp
-```
-
-Header:
-
-- `X-SIGNATURE = base64(RSA-SHA256(privateKey, stringToSign))`
-
-Paket ini menangani detail tersebut secara otomatis lewat `BcaSnapAuth::buildRequestSignature()` dan `BaseClient::snapRequest()`.
-
----
-
-## 🧪 Testing
+Run the feature tests with Orchestra Testbench:
 
 ```bash
-php artisan test
+composer test
 ```
-
-Atau dari Tinker:
-
-```bash
-php artisan tinker
-
->>> app(ESolution\BCAPayment\Clients\BcaVaClient::class)->createVa([...]);
->>> app(ESolution\BCAPayment\Clients\BcaQrisClient::class)->generateQr([...]);
-```
-
----
-
-## 🤝 Contributing
-
-Pull request dan issue sangat diterima.
-
-1. Fork repository
-2. Buat branch feature: `git checkout -b feature/nama-feature`
-3. Commit & push
-4. Buka Pull Request
-
----
-
-## 📄 License
-
-Apache 2.0
-
----
-
-## 🧑‍💻 Maintainer
-
-**PT Elgibor Solusi Digital**  
-https://elgibor-solution.com

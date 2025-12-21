@@ -2,270 +2,36 @@
 
 namespace ESolution\BCAPayment\Clients;
 
+use ESolution\BCAPayment\Support\ValueObjects\BcaConfig;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
-use ESolution\BCAPayment\Models\BcaPaymentLog;
-use ESolution\BCAPayment\Exceptions\BcaApiException;
-use ESolution\BCAPayment\Enums\BcaCode;
-use ESolution\BCAPayment\Services\BcaEnc;
+use Illuminate\Http\Client\PendingRequest;
 
 abstract class BaseClient
 {
-    protected string $channel;
-    protected bool $debug = false;
-
-    public function setDebug(bool $debug): void
+    public function __construct(protected BcaConfig $config)
     {
-        $this->debug = $debug;
     }
 
-    /**
-     * Build endpoint URL.
-     *
-     * - Untuk channel selain "qris" -> pakai hostname eCollection lama
-     * - Untuk channel "qris" -> pakai base_url SNAP (apisnap)
-     */
-    protected function endpoint(string $path): string
+    public function getConfig(): BcaConfig
     {
-        if ($this->channel === 'qris') {
-            $snap = config('bca.snap', []);
-
-            $baseUrl = $this->debug
-                ? ($snap['base_url_staging'] ?? $snap['base_url'] ?? '')
-                : ($snap['base_url'] ?? '');
-
-            return rtrim($baseUrl, '/') . $path;
-        }
-
-        // VA / channel lain pakai host lama
-        $host = $this->debug ? config('bca.hostname_staging') : config('bca.hostname');
-
-        $port   = (int) config('bca.port');
-        $scheme = $port === 443 ? 'https' : 'http';
-
-        return sprintf('%s://%s%s', $scheme, $host, $path);
+        return $this->config;
     }
 
-    protected function headers(): array
+    protected function baseUrl(): string
     {
-        return [
-            'Origin' => config('bca.origin'),
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-        ];
+        return $this->config->resolveBaseUrl();
     }
 
-    /**
-     * Helper parsing datetime menjadi format DB standar.
-     */
-    protected function parseDateTime(?string $datetime): ?string
+    protected function absoluteUrl(string $path): string
     {
-        if (empty($datetime)) {
-            return null;
-        }
-
-        try {
-            return date('Y-m-d H:i:s', strtotime($datetime));
-        } catch (\Throwable $e) {
-            return null;
-        }
+        return rtrim($this->baseUrl(), '/') . '/' . ltrim($path, '/');
     }
 
-    protected function request(string $method, string $path, array $payload, $clientId = '', $prefix = '', $secret = ''): array
+    protected function http(array $headers = []): PendingRequest
     {
-        if ($this->channel === 'qris') {
-            return $this->snapRequest($method, $path, $payload, $clientId);
-        }
-
-        $url = $this->endpoint($path);
-        $correlationId = (string) Str::uuid();
-
-        $log = BcaPaymentLog::create([
-            'client_id' => $clientId,
-            'channel' => $this->channel,
-            'amount' => $payload['amount'] ?? 0,
-            'customer_name' => $payload['customer_name'] ?? null,
-            'customer_no' => $payload['customer_phone'] ?? null,
-            'request_payload' => $payload,
-            'reff_id' => $payload['reff_id'] ?? null,
-            'expired_at' => !empty($payload['datetime_expired']) ? date('Y-m-d H:i:s', strtotime($payload['datetime_expired'])) : null,
-            'ip' => request()?->ip()
-        ]);
-
-        $encPayload = BcaEnc::encrypt($payload, $clientId, $secret);
-
-        $response = Http::withHeaders($this->headers())
-            ->timeout(config('bca.timeout'))
-            ->withOptions(['verify' => config('bca.verify_ssl')])
-            ->send(
-                $method,
-                $url,
-                [
-                    'json' => [
-                        'client_id' => $clientId,
-                        'prefix' => $prefix,
-                        'data' => $encPayload
-                    ]
-                ]
-            );
-
-        $body = [];
-        try {
-            $body = $response->json() ?? [];
-        } catch (\Throwable $e) {
-        }
-
-        $log->update([
-            'response_payload' => $body,
-            'status' => $body['status'] ?? null
-        ]);
-
-        if (! $response->successful()) {
-            throw new BcaApiException(
-                'HTTP error from BCA API',
-                (string) ($body['status'] ?? 'HTTP_' . $response->status()),
-                $body,
-                ['channel' => $this->channel, 'endpoint' => $path, 'correlation_id' => $correlationId]
-            );
-        }
-
-        if (isset($body['status']) && $body['status'] !== BcaCode::SUCCESS->value) {
-            $code = $body['status'];
-            throw new BcaApiException(
-                BcaCode::describe($code),
-                $code,
-                $body,
-                ['channel' => $this->channel, 'endpoint' => $path, 'correlation_id' => $correlationId]
-            );
-        } else {
-            $body = BcaEnc::decrypt($body['data'], $clientId, $secret);
-        }
-
-        return $body;
-    }
-
-    /**
-     * Request untuk SNAP (channel qris).
-     *
-     * Implementasi:
-     * - X-TIMESTAMP
-     * - Access Token B2B (grantType=client_credentials) via BcaSnapAuth::getAccessToken()
-     * - X-SIGNATURE (HMAC/RSA) via BcaSnapAuth::buildRequestSignature()
-     * - Authorization: Bearer {accessToken} (jika signature_type = 1)
-     */
-    protected function snapRequest(
-        string $method,
-        string $path,
-        array $payload,
-        $clientId = ''
-    ): array {
-        $snapConfig    = config('bca.snap', []);
-        $method        = strtoupper($method);
-        $endpointUrl   = $path; // relative path SNAP, ex: /v1.0/debit/payment-qr/qr-mpm
-        $url           = $this->endpoint($path);
-        $timestamp     = now()->format('Y-m-d\TH:i:sP');
-        $signatureType = (int) ($snapConfig['signature_type'] ?? 1);
-        $correlationId = (string) Str::uuid();
-
-        // generate external id untuk X-EXTERNAL-ID (unik per request)
-        $externalId = (string) Str::uuid();
-
-        // log request terlebih dahulu
-        $amount = 0;
-        if (isset($payload['amount']['value'])) {
-            $amount = (float) $payload['amount']['value'];
-        }
-
-        $log = BcaPaymentLog::create([
-            'client_id'       => $clientId ?: ($snapConfig['client_id'] ?? ''),
-            'channel'         => $this->channel,
-            'amount'          => $amount,
-            'customer_name'   => null,
-            'customer_no'     => null,
-            'invoice_no'      => $payload['additionalInfo']['invoiceNumber'] ?? null,
-            'qris_content'    => null,
-            'va_number'       => null,
-            'status'          => null,
-            'external_id'     => $externalId,
-            'reff_id'         => $payload['partnerReferenceNo'] ?? null,
-            'expired_at'      => !empty($payload['validityPeriod'])
-                ? $this->parseDateTime($payload['validityPeriod'])
-                : null,
-            'request_payload' => $payload,
-            'ip'              => request()?->ip(),
-        ]);
-
-        // Access Token (hanya kalau signature_type = 1 / Symmetric Signature)
-        $accessToken = null;
-        if ($signatureType === 1) {
-            $accessToken = BcaSnapAuth::getAccessToken();
-        }
-
-        // X-SIGNATURE
-        $signature = BcaSnapAuth::buildRequestSignature(
-            $method,
-            $endpointUrl,
-            $payload,
-            $timestamp,
-            $accessToken
-        );
-
-        // Header SNAP
-        $headers = [
-            'Content-Type'   => 'application/json',
-            'X-TIMESTAMP'    => $timestamp,
-            'X-SIGNATURE'    => $signature,
-            'X-CLIENT-KEY'   => $snapConfig['client_key'] ?? ($snapConfig['client_id'] ?? ''),
-            'X-PARTNER-ID'   => $snapConfig['partner_id'] ?? '',
-            'X-EXTERNAL-ID'  => $externalId,
-        ];
-
-        if (! empty($accessToken)) {
-            $headers['Authorization'] = 'Bearer ' . $accessToken;
-        }
-
-        if ($origin = config('bca.origin')) {
-            $headers['Origin'] = $origin;
-        }
-
-        // kirim request ke SNAP
-        $response = Http::withHeaders($headers)
-            ->timeout($snapConfig['timeout'] ?? config('bca.timeout'))
-            ->withOptions(['verify' => $snapConfig['verify_ssl'] ?? config('bca.verify_ssl')])
-            ->send(
-                $method,
-                $url,
-                empty($payload)
-                    ? []
-                    : ['json' => $payload]
-            );
-
-        $body = [];
-        try {
-            $body = $response->json() ?? [];
-        } catch (\Throwable $e) {
-        }
-
-        $log->update([
-            'response_payload' => $body,
-            // untuk QRIS, kita pakai responseCode sebagai status (kalau ada)
-            'status'           => $body['responseCode'] ?? null,
-        ]);
-
-        if (! $response->successful()) {
-            throw new BcaApiException(
-                'HTTP error from BCA SNAP API',
-                'HTTP_' . $response->status(),
-                $body,
-                [
-                    'channel'        => $this->channel,
-                    'endpoint'       => $path,
-                    'correlation_id' => $correlationId,
-                ]
-            );
-        }
-
-        // Untuk QRIS SNAP, kita tidak decrypt apapun; langsung kembalikan body JSON
-        return $body;
+        return Http::withHeaders($headers)
+            ->timeout($this->config->timeout())
+            ->connectTimeout($this->config->connectTimeout())
+            ->retry($this->config->retryTimes(), $this->config->retrySleepMs());
     }
 }

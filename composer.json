@@ -1,6 +1,6 @@
 {
   "name": "elgibor-solution/laravel-payment-bca",
-  "description": "Laravel package for BCA eCollection (VA) & QRIS with auditing, granular errors, tests & Postman.",
+  "description": "Laravel package for BCA OpenAPI Virtual Account (Inquiry, Payment Flag, Status) with caching and signatures.",
   "type": "library",
   "license": "Apache-2.0",
   "authors": [
@@ -10,11 +10,11 @@
     }
   ],
   "require": {
-    "php": "^8.2",
+    "php": "^8.3",
     "illuminate/support": "^11 || ^12",
     "illuminate/http": "^11 || ^12",
     "illuminate/contracts": "^11 || ^12",
-    "guzzlehttp/guzzle": "^7.9"
+    "illuminate/cache": "^11 || ^12"
   },
   "require-dev": {
     "orchestra/testbench": "^9 || ^10 || ^11",
@@ -30,10 +30,13 @@
       "ESolution\\BCAPayment\\Tests\\": "tests/"
     }
   },
+  "scripts": {
+    "test": "phpunit"
+  },
   "extra": {
     "laravel": {
       "providers": [
-        "ESolution\\BCAPayment\\BCAPaymentServiceProvider"
+        "ESolution\\BCAPayment\\BcaServiceProvider"
       ]
     }
   },
