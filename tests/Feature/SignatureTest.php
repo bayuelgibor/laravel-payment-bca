@@ -47,7 +47,7 @@ class SignatureTest extends TestCase
 
         $this->assertNotNull($captured);
 
-        $timestamp = $now->format('Y-m-d\TH:i:sP');
+        $timestamp = Carbon::now()->format('Y-m-d\TH:i:sP');
         $relativeUrl = '/openapi/v1.0/transfer-va/inquiry';
         $bodyHash = RequestNormalizer::hashBody($normalizedPayload);
         $expectedString = 'POST:' . $relativeUrl . ':TOKEN123:' . $bodyHash . ':' . $timestamp;
