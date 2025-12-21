@@ -1,12 +1,12 @@
 <?php
 
-namespace ESolution\BNIPayment\Http\Controllers;
+namespace ESolution\BCAPayment\Http\Controllers;
 
 use Illuminate\Routing\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use ESolution\BNIPayment\Models\BniPaymentLog;
-use ESolution\BNIPayment\Events\BniPaymentReceived;
+use ESolution\BCAPayment\Models\BcaPaymentLog;
+use ESolution\BCAPayment\Events\BcaPaymentReceived;
 
 class PaymentNotificationController extends Controller
 {
@@ -14,7 +14,7 @@ class PaymentNotificationController extends Controller
     {
         $data = $request->all();
 
-        $log = BniPaymentLog::create([
+        $log = BcaPaymentLog::create([
             'client_id' => $request->input('client_id',),
             'channel' => 'va',
             'request_payload' => $data,
@@ -23,7 +23,7 @@ class PaymentNotificationController extends Controller
             'ip' => $request->ip()
         ]);
 
-        event(new BniPaymentReceived($data, $log->id));
+        event(new BcaPaymentReceived($data, $log->id));
         return response()->json(['status' => '000']);
     }
 }

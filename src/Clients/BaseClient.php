@@ -1,13 +1,13 @@
 <?php
 
-namespace ESolution\BNIPayment\Clients;
+namespace ESolution\BCAPayment\Clients;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use ESolution\BNIPayment\Models\BniPaymentLog;
-use ESolution\BNIPayment\Exceptions\BniApiException;
-use ESolution\BNIPayment\Enums\BniCode;
-use ESolution\BNIPayment\Services\BniEnc;
+use ESolution\BCAPayment\Models\BcaPaymentLog;
+use ESolution\BCAPayment\Exceptions\BcaApiException;
+use ESolution\BCAPayment\Enums\BcaCode;
+use ESolution\BCAPayment\Services\BcaEnc;
 
 abstract class BaseClient
 {
@@ -28,7 +28,7 @@ abstract class BaseClient
     protected function endpoint(string $path): string
     {
         if ($this->channel === 'qris') {
-            $snap = config('bni.snap', []);
+            $snap = config('bca.snap', []);
 
             $baseUrl = $this->debug
                 ? ($snap['base_url_staging'] ?? $snap['base_url'] ?? '')
@@ -38,9 +38,9 @@ abstract class BaseClient
         }
 
         // VA / channel lain pakai host lama
-        $host = $this->debug ? config('bni.hostname_staging') : config('bni.hostname');
+        $host = $this->debug ? config('bca.hostname_staging') : config('bca.hostname');
 
-        $port   = (int) config('bni.port');
+        $port   = (int) config('bca.port');
         $scheme = $port === 443 ? 'https' : 'http';
 
         return sprintf('%s://%s%s', $scheme, $host, $path);
@@ -49,7 +49,7 @@ abstract class BaseClient
     protected function headers(): array
     {
         return [
-            'Origin' => config('bni.origin'),
+            'Origin' => config('bca.origin'),
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
         ];
@@ -80,7 +80,7 @@ abstract class BaseClient
         $url = $this->endpoint($path);
         $correlationId = (string) Str::uuid();
 
-        $log = BniPaymentLog::create([
+        $log = BcaPaymentLog::create([
             'client_id' => $clientId,
             'channel' => $this->channel,
             'amount' => $payload['amount'] ?? 0,
@@ -92,11 +92,11 @@ abstract class BaseClient
             'ip' => request()?->ip()
         ]);
 
-        $encPayload = BniEnc::encrypt($payload, $clientId, $secret);
+        $encPayload = BcaEnc::encrypt($payload, $clientId, $secret);
 
         $response = Http::withHeaders($this->headers())
-            ->timeout(config('bni.timeout'))
-            ->withOptions(['verify' => config('bni.verify_ssl')])
+            ->timeout(config('bca.timeout'))
+            ->withOptions(['verify' => config('bca.verify_ssl')])
             ->send(
                 $method,
                 $url,
@@ -121,24 +121,24 @@ abstract class BaseClient
         ]);
 
         if (! $response->successful()) {
-            throw new BniApiException(
-                'HTTP error from BNI API',
+            throw new BcaApiException(
+                'HTTP error from BCA API',
                 (string) ($body['status'] ?? 'HTTP_' . $response->status()),
                 $body,
                 ['channel' => $this->channel, 'endpoint' => $path, 'correlation_id' => $correlationId]
             );
         }
 
-        if (isset($body['status']) && $body['status'] !== BniCode::SUCCESS->value) {
+        if (isset($body['status']) && $body['status'] !== BcaCode::SUCCESS->value) {
             $code = $body['status'];
-            throw new BniApiException(
-                BniCode::describe($code),
+            throw new BcaApiException(
+                BcaCode::describe($code),
                 $code,
                 $body,
                 ['channel' => $this->channel, 'endpoint' => $path, 'correlation_id' => $correlationId]
             );
         } else {
-            $body = BniEnc::decrypt($body['data'], $clientId, $secret);
+            $body = BcaEnc::decrypt($body['data'], $clientId, $secret);
         }
 
         return $body;
@@ -149,8 +149,8 @@ abstract class BaseClient
      *
      * Implementasi:
      * - X-TIMESTAMP
-     * - Access Token B2B (grantType=client_credentials) via BniSnapAuth::getAccessToken()
-     * - X-SIGNATURE (HMAC/RSA) via BniSnapAuth::buildRequestSignature()
+     * - Access Token B2B (grantType=client_credentials) via BcaSnapAuth::getAccessToken()
+     * - X-SIGNATURE (HMAC/RSA) via BcaSnapAuth::buildRequestSignature()
      * - Authorization: Bearer {accessToken} (jika signature_type = 1)
      */
     protected function snapRequest(
@@ -159,7 +159,7 @@ abstract class BaseClient
         array $payload,
         $clientId = ''
     ): array {
-        $snapConfig    = config('bni.snap', []);
+        $snapConfig    = config('bca.snap', []);
         $method        = strtoupper($method);
         $endpointUrl   = $path; // relative path SNAP, ex: /v1.0/debit/payment-qr/qr-mpm
         $url           = $this->endpoint($path);
@@ -176,7 +176,7 @@ abstract class BaseClient
             $amount = (float) $payload['amount']['value'];
         }
 
-        $log = BniPaymentLog::create([
+        $log = BcaPaymentLog::create([
             'client_id'       => $clientId ?: ($snapConfig['client_id'] ?? ''),
             'channel'         => $this->channel,
             'amount'          => $amount,
@@ -198,11 +198,11 @@ abstract class BaseClient
         // Access Token (hanya kalau signature_type = 1 / Symmetric Signature)
         $accessToken = null;
         if ($signatureType === 1) {
-            $accessToken = BniSnapAuth::getAccessToken();
+            $accessToken = BcaSnapAuth::getAccessToken();
         }
 
         // X-SIGNATURE
-        $signature = BniSnapAuth::buildRequestSignature(
+        $signature = BcaSnapAuth::buildRequestSignature(
             $method,
             $endpointUrl,
             $payload,
@@ -224,14 +224,14 @@ abstract class BaseClient
             $headers['Authorization'] = 'Bearer ' . $accessToken;
         }
 
-        if ($origin = config('bni.origin')) {
+        if ($origin = config('bca.origin')) {
             $headers['Origin'] = $origin;
         }
 
         // kirim request ke SNAP
         $response = Http::withHeaders($headers)
-            ->timeout($snapConfig['timeout'] ?? config('bni.timeout'))
-            ->withOptions(['verify' => $snapConfig['verify_ssl'] ?? config('bni.verify_ssl')])
+            ->timeout($snapConfig['timeout'] ?? config('bca.timeout'))
+            ->withOptions(['verify' => $snapConfig['verify_ssl'] ?? config('bca.verify_ssl')])
             ->send(
                 $method,
                 $url,
@@ -253,8 +253,8 @@ abstract class BaseClient
         ]);
 
         if (! $response->successful()) {
-            throw new BniApiException(
-                'HTTP error from BNI SNAP API',
+            throw new BcaApiException(
+                'HTTP error from BCA SNAP API',
                 'HTTP_' . $response->status(),
                 $body,
                 [

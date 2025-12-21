@@ -1,8 +1,8 @@
 {
   "info": {
-    "name": "BNI Payment",
+    "name": "BCA Payment",
     "_postman_id": "b6955f8d-8a31-4e1f-9fd2-111111111111",
-    "description": "Postman collection for ESolution/BNIPayment package",
+    "description": "Postman collection for ESolution/BCAPayment package",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -17,13 +17,13 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}{{api_prefix}}/bni/va/mock-create",
+          "raw": "{{base_url}}{{api_prefix}}/bca/va/mock-create",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "{{api_prefix}}",
-            "bni",
+            "bca",
             "va",
             "mock-create"
           ]
@@ -45,13 +45,13 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}{{api_prefix}}/bni/va/mock-update",
+          "raw": "{{base_url}}{{api_prefix}}/bca/va/mock-update",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "{{api_prefix}}",
-            "bni",
+            "bca",
             "va",
             "mock-update"
           ]
@@ -73,13 +73,13 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}{{api_prefix}}/bni/va/mock-inquiry",
+          "raw": "{{base_url}}{{api_prefix}}/bca/va/mock-inquiry",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "{{api_prefix}}",
-            "bni",
+            "bca",
             "va",
             "mock-inquiry"
           ]
@@ -105,13 +105,13 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}{{api_prefix}}/bni/va/payment-notification",
+          "raw": "{{base_url}}{{api_prefix}}/bca/va/payment-notification",
           "host": [
             "{{base_url}}"
           ],
           "path": [
             "{{api_prefix}}",
-            "bni",
+            "bca",
             "va",
             "payment-notification"
           ]

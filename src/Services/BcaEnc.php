@@ -1,8 +1,8 @@
 <?php
 
-namespace ESolution\BNIPayment\Services;
+namespace ESolution\BCAPayment\Services;
 
-class BniEnc
+class BcaEnc
 {
 
 	const TIME_DIFF_LIMIT = 480;

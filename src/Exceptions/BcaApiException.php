@@ -1,14 +1,14 @@
 <?php
 
-namespace ESolution\BNIPayment\Exceptions;
+namespace ESolution\BCAPayment\Exceptions;
 
 use Exception;
 
-class BniApiException extends Exception
+class BcaApiException extends Exception
 {
     public function __construct(
         string $message,
-        public readonly string $bniCode,
+        public readonly string $bcaCode,
         public readonly array $response = [],
         public readonly array $context = []
     ) {
@@ -18,7 +18,7 @@ class BniApiException extends Exception
     public function context(): array
     {
         return [
-            'bni_code' => $this->bniCode,
+            'bca_code' => $this->bcaCode,
             'response' => $this->response,
             'context' => $this->context,
         ];

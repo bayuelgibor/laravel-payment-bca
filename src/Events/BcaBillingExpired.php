@@ -1,15 +1,15 @@
 <?php
 
-namespace ESolution\BNIPayment\Events;
+namespace ESolution\BCAPayment\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Queue\SerializesModels;
-use ESolution\BNIPayment\Models\BniBilling;
+use ESolution\BCAPayment\Models\BcaBilling;
 
-class BniBillingPaid
+class BcaBillingExpired
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public function __construct(public BniBilling $billing) {}
+    public function __construct(public BcaBilling $billing) {}
 }

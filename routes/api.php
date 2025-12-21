@@ -1,19 +1,19 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use ESolution\BNIPayment\Http\Controllers\BniCallbackController;
-use ESolution\BNIPayment\Http\Controllers\PaymentNotificationController;
+use ESolution\BCAPayment\Http\Controllers\BcaCallbackController;
+use ESolution\BCAPayment\Http\Controllers\PaymentNotificationController;
 
 Route::group([
-    'prefix' => config('bni.routes.prefix'),
-    'middleware' => config('bni.routes.middleware')
+    'prefix' => config('bca.routes.prefix'),
+    'middleware' => config('bca.routes.middleware')
 ], function () {
-    Route::post('/bni/va/callback', [BniCallbackController::class, 'va'])->name('bni.va.callback');
-    Route::post('/bni/qris/callback', [BniCallbackController::class, 'qris'])->name('bni.qris.callback');
-    Route::post('/bni/va/payment-notification', [PaymentNotificationController::class, 'receive'])->name('bni.va.payment_notification');
+    Route::post('/bca/va/callback', [BcaCallbackController::class, 'va'])->name('bca.va.callback');
+    Route::post('/bca/qris/callback', [BcaCallbackController::class, 'qris'])->name('bca.qris.callback');
+    Route::post('/bca/va/payment-notification', [PaymentNotificationController::class, 'receive'])->name('bca.va.payment_notification');
 });
 
 // Mock endpoints
-Route::post('/bni/va/mock-create', [\ESolution\BNIPayment\Http\Controllers\MockController::class, 'createVa']);
-Route::put('/bni/va/mock-update', [\ESolution\BNIPayment\Http\Controllers\MockController::class, 'updateVa']);
-Route::post('/bni/va/mock-inquiry', [\ESolution\BNIPayment\Http\Controllers\MockController::class, 'inquiryVa']);
+Route::post('/bca/va/mock-create', [\ESolution\BCAPayment\Http\Controllers\MockController::class, 'createVa']);
+Route::put('/bca/va/mock-update', [\ESolution\BCAPayment\Http\Controllers\MockController::class, 'updateVa']);
+Route::post('/bca/va/mock-inquiry', [\ESolution\BCAPayment\Http\Controllers\MockController::class, 'inquiryVa']);

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('bni_payment_logs', function (Blueprint $table) {
+        Schema::create('bca_payment_logs', function (Blueprint $table) {
             $table->id();
             $table->string('channel', 16)->index();
 
@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('customer_no', 100)->nullable();
             $table->string('customer_name', 100)->nullable();
             $table->string('invoice_no', 100)->nullable();
-            $table->text('qris_content')->nullable()->comment('QRIS string payload provided by BNI');
+            $table->text('qris_content')->nullable()->comment('QRIS string payload provided by BCA');
             $table->string('va_number', 50)->nullable();
             $table->decimal('amount', 15, 2)->default(0);
             $table->string('status', 8)->nullable()->index();
@@ -44,6 +44,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('bni_api_calls');
+        Schema::dropIfExists('bca_api_calls');
     }
 };

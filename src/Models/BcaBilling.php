@@ -1,12 +1,12 @@
 <?php
 
-namespace ESolution\BNIPayment\Models;
+namespace ESolution\BCAPayment\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class BniBilling extends Model
+class BcaBilling extends Model
 {
-    protected $table = 'bni_billings';
+    protected $table = 'bca_billings';
     protected $fillable = [
         'trx_id',
         'virtual_account',

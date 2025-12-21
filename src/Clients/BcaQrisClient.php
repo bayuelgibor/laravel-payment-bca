@@ -1,8 +1,8 @@
 <?php
 
-namespace ESolution\BNIPayment\Clients;
+namespace ESolution\BCAPayment\Clients;
 
-class BniQrisClient extends BaseClient
+class BcaQrisClient extends BaseClient
 {
     /**
      * QRIS channel identifier for logging & tracing.
@@ -12,7 +12,7 @@ class BniQrisClient extends BaseClient
     protected string $channel = 'qris';
 
     /**
-     * Generate Dynamic QR (MPM) sesuai spesifikasi BNI QRIS MPM (SNAP BI).
+     * Generate Dynamic QR (MPM) sesuai spesifikasi BCA QRIS MPM (SNAP BI).
      *
      * Struktur payload mengikuti sample request di dokumen:
      *
@@ -34,13 +34,13 @@ class BniQrisClient extends BaseClient
      * }
      *
      * Catatan:
-     * - merchantId & terminalId otomatis diisi dari config('bni.qris.merchant_id' / 'terminal_id')
+     * - merchantId & terminalId otomatis diisi dari config('bca.qris.merchant_id' / 'terminal_id')
      *   jika belum ada di payload.
      * - Path endpoint diambil dari:
-     *   - config('bni.qris.path_generate_qr')
-     *   - fallback ke config('bni.qris.path_create_dynamic', '/qris/create')
+     *   - config('bca.qris.path_generate_qr')
+     *   - fallback ke config('bca.qris.path_create_dynamic', '/qris/create')
      *
-     * @param  array       $payload   Payload QRIS sesuai spesifikasi BNI QRIS MPM.
+     * @param  array       $payload   Payload QRIS sesuai spesifikasi BCA QRIS MPM.
      * @param  string|null $clientId  Client ID (kalau diperlukan untuk logging / enkripsi).
      * @param  string|null $prefix    Prefix (kalau diperlukan oleh BaseClient).
      * @param  string|null $secret    Secret untuk enkripsi/signature (tergantung implementasi BaseClient).
@@ -50,17 +50,17 @@ class BniQrisClient extends BaseClient
     {
         // Inject merchantId & terminalId default sesuai config bila belum diisi
         if (empty($payload['merchantId'])) {
-            $payload['merchantId'] = config('bni.qris.merchant_id');
+            $payload['merchantId'] = config('bca.qris.merchant_id');
         }
 
         if (empty($payload['terminalId'])) {
-            $payload['terminalId'] = config('bni.qris.terminal_id');
+            $payload['terminalId'] = config('bca.qris.terminal_id');
         }
 
         // Path mengikuti konfigurasi; disesuaikan dengan Path di PDF (SNAP)
         // Misalnya: '/v1.0/debit/payment-qr/qr-mpm'
-        $path = config('bni.qris.path_generate_qr')
-            ?? config('bni.qris.path_create_dynamic', '/qris/create');
+        $path = config('bca.qris.path_generate_qr')
+            ?? config('bca.qris.path_create_dynamic', '/qris/create');
 
         return $this->request('POST', $path, $payload, $clientId, $prefix, $secret);
     }
@@ -100,8 +100,8 @@ class BniQrisClient extends BaseClient
 
         // Path mengikuti konfigurasi; sesuaikan dengan Path MPM Query Payment di PDF.
         // Misalnya: '/v1.0/debit/payment-qr/qr-mpm/status'
-        $path = config('bni.qris.path_query_payment')
-            ?? config('bni.qris.path_inquiry_status', '/qris/inquiry');
+        $path = config('bca.qris.path_query_payment')
+            ?? config('bca.qris.path_inquiry_status', '/qris/inquiry');
 
         return $this->request('POST', $path, $payload, $clientId, $prefix, $secret);
     }

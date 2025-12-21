@@ -1,10 +1,10 @@
 <?php
 
-namespace ESolution\BNIPayment\Clients;
+namespace ESolution\BCAPayment\Clients;
 
-use ESolution\BNIPayment\Models\BniBilling;
+use ESolution\BCAPayment\Models\BcaBilling;
 
-final class BniVaClient extends BaseClient
+final class BcaVaClient extends BaseClient
 {
     protected string $channel = 'va';
 
@@ -15,7 +15,7 @@ final class BniVaClient extends BaseClient
         $data = $res['data'] ?? [];
         $trxId = $data['trx_id'] ?? $payload['trx_id'] ?? null;
         if ($trxId) {
-            BniBilling::updateOrCreate(['trx_id' => $trxId], [
+            BcaBilling::updateOrCreate(['trx_id' => $trxId], [
                 'virtual_account' => $data['virtual_account'] ?? ($payload['virtual_account'] ?? null),
                 'trx_amount' => $payload['trx_amount'] ?? null,
                 'customer_name' => $payload['customer_name'] ?? null,
@@ -37,7 +37,7 @@ final class BniVaClient extends BaseClient
         $data = $res['data'] ?? [];
         $trxId = $data['trx_id'] ?? $payload['trx_id'] ?? null;
         if ($trxId) {
-            BniBilling::updateOrCreate(['trx_id' => $trxId], [
+            BcaBilling::updateOrCreate(['trx_id' => $trxId], [
                 'virtual_account' => $data['virtual_account'] ?? ($payload['virtual_account'] ?? null),
                 'trx_amount' => $payload['trx_amount'] ?? null,
                 'customer_name' => $payload['customer_name'] ?? null,

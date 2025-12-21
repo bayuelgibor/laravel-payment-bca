@@ -1,6 +1,6 @@
 <?php
 
-namespace ESolution\BNIPayment\Http\Controllers;
+namespace ESolution\BCAPayment\Http\Controllers;
 
 use Illuminate\Routing\Controller;
 use Illuminate\Http\Request;

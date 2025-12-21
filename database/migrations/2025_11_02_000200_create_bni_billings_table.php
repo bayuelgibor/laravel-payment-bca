@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('bni_billings', function (Blueprint $table) {
+        Schema::create('bca_billings', function (Blueprint $table) {
             $table->id();
             $table->string('trx_id')->unique();
             $table->string('virtual_account')->nullable();
@@ -30,6 +30,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('bni_billings');
+        Schema::dropIfExists('bca_billings');
     }
 };

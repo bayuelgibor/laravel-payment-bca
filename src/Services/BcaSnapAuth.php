@@ -1,11 +1,11 @@
 <?php
 
-namespace ESolution\BNIPayment\Services;
+namespace ESolution\BCAPayment\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
-class BniSnapAuth
+class BcaSnapAuth
 {
     /**
      * Ambil Access Token B2B + cache di Laravel.
@@ -20,7 +20,7 @@ class BniSnapAuth
      */
     public static function getAccessToken(bool $forceRefresh = false): string
     {
-        $cacheKey = 'bni_snap_access_token';
+        $cacheKey = 'bca_snap_access_token';
 
         if (! $forceRefresh && Cache::has($cacheKey)) {
             $cached = Cache::get($cacheKey);
@@ -38,7 +38,7 @@ class BniSnapAuth
         $expiresIn   = (int) ($data['expiresIn'] ?? 900); // 900 = 15 menit
 
         if (! $accessToken) {
-            throw new \RuntimeException('BNI SNAP: accessToken kosong, cek response / konfigurasi.');
+            throw new \RuntimeException('BCA SNAP: accessToken kosong, cek response / konfigurasi.');
         }
 
         $ttl = max(60, $expiresIn - 60); // buffer 1 menit
@@ -61,7 +61,7 @@ class BniSnapAuth
     {
         $timestamp = now()->format('Y-m-d\TH:i:sP');
 
-        $snapConfig = config('bni.snap', []);
+        $snapConfig = config('bca.snap', []);
         $clientId   = $snapConfig['client_id'] ?? '';
         $clientKey  = $snapConfig['client_key'] ?? $clientId;
 
@@ -76,17 +76,17 @@ class BniSnapAuth
         ];
 
         $version = trim($snapConfig['version'] ?? 'v1.0', '/');
-        $path    = config('bni.qris.path_access_token', '/access-token/b2b');
+        $path    = config('bca.qris.path_access_token', '/access-token/b2b');
 
-        $baseUrl = ($snapConfig && config('bni.debug'))
+        $baseUrl = ($snapConfig && config('bca.debug'))
             ? ($snapConfig['base_url_staging'] ?? $snapConfig['base_url'] ?? '')
             : ($snapConfig['base_url'] ?? '');
 
         $url = rtrim($baseUrl, '/') . '/' . $version . $path;
 
         $response = Http::withHeaders($headers)
-            ->timeout($snapConfig['timeout'] ?? config('bni.timeout'))
-            ->withOptions(['verify' => $snapConfig['verify_ssl'] ?? config('bni.verify_ssl')])
+            ->timeout($snapConfig['timeout'] ?? config('bca.timeout'))
+            ->withOptions(['verify' => $snapConfig['verify_ssl'] ?? config('bca.verify_ssl')])
             ->post($url, [
                 'grantType' => 'client_credentials',
             ]);
@@ -95,7 +95,7 @@ class BniSnapAuth
 
         if (! $response->successful()) {
             throw new \RuntimeException(
-                'BNI SNAP Access Token error: HTTP ' . $response->status() . ' ' . json_encode($json)
+                'BCA SNAP Access Token error: HTTP ' . $response->status() . ' ' . json_encode($json)
             );
         }
 
@@ -135,7 +135,7 @@ class BniSnapAuth
         $httpMethod  = strtoupper($httpMethod);
         $endpointUrl = $endpointUrl ?: '/';
 
-        $snapConfig    = config('bni.snap', []);
+        $snapConfig    = config('bca.snap', []);
         $signatureType = (int) ($snapConfig['signature_type'] ?? 1);
 
         // minify(RequestBody): cukup json_encode tanpa spasi
@@ -146,7 +146,7 @@ class BniSnapAuth
             // Symmetric Signature + Access Token
             $clientSecret = $snapConfig['client_secret'] ?? '';
             if ($accessToken === null) {
-                throw new \RuntimeException('BNI SNAP: accessToken wajib diisi untuk signature_type = 1');
+                throw new \RuntimeException('BCA SNAP: accessToken wajib diisi untuk signature_type = 1');
             }
 
             $stringToSign = implode(':', [
@@ -176,17 +176,17 @@ class BniSnapAuth
      */
     public static function signWithPrivateKey(string $stringToSign): string
     {
-        $path = config('bni.snap.private_key_path');
+        $path = config('bca.snap.private_key_path');
 
         if (! $path || ! file_exists($path)) {
-            throw new \RuntimeException("BNI SNAP: private key tidak ditemukan di path: {$path}");
+            throw new \RuntimeException("BCA SNAP: private key tidak ditemukan di path: {$path}");
         }
 
         $pem = file_get_contents($path);
         $key = openssl_pkey_get_private($pem);
 
         if (! $key) {
-            throw new \RuntimeException("BNI SNAP: private key invalid, cek file: {$path}");
+            throw new \RuntimeException("BCA SNAP: private key invalid, cek file: {$path}");
         }
 
         openssl_sign($stringToSign, $rawSignature, $key, OPENSSL_ALGO_SHA256);

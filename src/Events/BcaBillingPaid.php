@@ -1,17 +1,15 @@
 <?php
 
-namespace ESolution\BNIPayment\Events;
+namespace ESolution\BCAPayment\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Queue\SerializesModels;
+use ESolution\BCAPayment\Models\BcaBilling;
 
-class BniPaymentReceived
+class BcaBillingPaid
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
-    public function __construct(
-        public array $payload,
-        public int $apiCallId
-    ) {}
+    public function __construct(public BcaBilling $billing) {}
 }

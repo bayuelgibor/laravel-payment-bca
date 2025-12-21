@@ -1,8 +1,8 @@
-# elgibor-solution/laravel-payment-bni
+# elgibor-solution/laravel-payment-bca
 
-Namespace: `ESolution\BNIPayment`
+Namespace: `ESolution\BCAPayment`
 
-Laravel package to integrate **BNI Virtual Account / eCollection** and **BNI QRIS SNAP BI (MPM)** with:
+Laravel package to integrate **BCA Virtual Account / eCollection** and **BCA QRIS SNAP BI (MPM)** with:
 
 - ✅ VA: create, update, inquiry
 - ✅ QRIS SNAP BI (Dynamic QR MPM + Inquiry)
@@ -10,10 +10,10 @@ Laravel package to integrate **BNI Virtual Account / eCollection** and **BNI QRI
 - ✅ X-SIGNATURE (HMAC / RSA)
 - ✅ Webhook payment notification
 - ✅ Audit trail ke DB (request/response)
-- ✅ Error handling granular (kode BNI)
+- ✅ Error handling granular (kode BCA)
 - ✅ DB Config (override config file)
 - ✅ Mirror billing + reconcile (scheduler)
-- ✅ Events: `BniPaymentReceived`, `BniBillingPaid`, `BniBillingExpired`
+- ✅ Events: `BcaPaymentReceived`, `BcaBillingPaid`, `BcaBillingExpired`
 - ✅ Unit tests (Orchestra), Postman collection
 
 ---
@@ -21,14 +21,14 @@ Laravel package to integrate **BNI Virtual Account / eCollection** and **BNI QRI
 ## 📦 Installation
 
 ```bash
-composer require elgibor-solution/laravel-payment-bni
+composer require elgibor-solution/laravel-payment-bca
 ```
 
 Publish config & migration:
 
 ```bash
-php artisan vendor:publish --provider="ESolution\BNIPayment\BNIPaymentServiceProvider"
-php artisan vendor:publish --provider="ESolution\BNIPayment\BNIPaymentServiceProvider" --tag=bni-migrations
+php artisan vendor:publish --provider="ESolution\BCAPayment\BCAPaymentServiceProvider"
+php artisan vendor:publish --provider="ESolution\BCAPayment\BCAPaymentServiceProvider" --tag=bca-migrations
 php artisan migrate
 ```
 
@@ -36,93 +36,93 @@ php artisan migrate
 
 ## ⚙️ Configuration
 
-File utama konfigurasi: **`config/bni.php`**
+File utama konfigurasi: **`config/bca.php`**
 
 ### ENV minimal
 
 ```env
-# General BNI
-BNI_HOSTNAME=api.bni-ecollection.com
-BNI_HOSTNAME_STAGING=apibeta.bni-ecollection.com
-BNI_PORT=443
-BNI_ORIGIN=https://your-domain.com
-BNI_CLIENT_ID=your_bni_client_id
-BNI_TIMEOUT=15
-BNI_VERIFY_SSL=true
-BNI_DEBUG=true        # true = sandbox / staging
+# General BCA
+BCA_HOSTNAME=api.bca-ecollection.com
+BCA_HOSTNAME_STAGING=apibeta.bca-ecollection.com
+BCA_PORT=443
+BCA_ORIGIN=https://your-domain.com
+BCA_CLIENT_ID=your_bca_client_id
+BCA_TIMEOUT=15
+BCA_VERIFY_SSL=true
+BCA_DEBUG=true        # true = sandbox / staging
 
 # ==== QRIS SNAP / SNAP BI ====
-BNI_SNAP_BASE_URL=https://merchant-api.qris-bni.com/apisnap
-BNI_SNAP_BASE_URL_STAGING=https://qris-merchant-api.spesandbox.com/apisnap
-BNI_SNAP_CLIENT_ID=your_snap_client_id
-BNI_SNAP_CLIENT_KEY=your_snap_client_key
-BNI_SNAP_CLIENT_SECRET=your_snap_client_secret
-BNI_SNAP_PARTNER_ID=your_partner_id
-BNI_SNAP_VERSION=v1.0
-BNI_SNAP_PRIVATE_KEY_PATH=/full/path/to/private_key.pem
-BNI_SNAP_SIGNATURE_TYPE=1   # 1=HMAC+Token, 2=RSA no token
+BCA_SNAP_BASE_URL=https://merchant-api.qris-bca.com/apisnap
+BCA_SNAP_BASE_URL_STAGING=https://qris-merchant-api.spesandbox.com/apisnap
+BCA_SNAP_CLIENT_ID=your_snap_client_id
+BCA_SNAP_CLIENT_KEY=your_snap_client_key
+BCA_SNAP_CLIENT_SECRET=your_snap_client_secret
+BCA_SNAP_PARTNER_ID=your_partner_id
+BCA_SNAP_VERSION=v1.0
+BCA_SNAP_PRIVATE_KEY_PATH=/full/path/to/private_key.pem
+BCA_SNAP_SIGNATURE_TYPE=1   # 1=HMAC+Token, 2=RSA no token
 
 # ==== QRIS Merchant Info ====
-BNI_QRIS_MERCHANT_ID=00007100010926
-BNI_QRIS_TERMINAL_ID=213141251124
-BNI_QRIS_PATH_GENERATE_QR=/v1.0/debit/payment-qr/qr-mpm
-BNI_QRIS_PATH_QUERY_PAYMENT=/v1.0/debit/payment-qr/qr-mpm/status
-BNI_QRIS_PATH_ACCESS_TOKEN=/access-token/b2b
+BCA_QRIS_MERCHANT_ID=00007100010926
+BCA_QRIS_TERMINAL_ID=213141251124
+BCA_QRIS_PATH_GENERATE_QR=/v1.0/debit/payment-qr/qr-mpm
+BCA_QRIS_PATH_QUERY_PAYMENT=/v1.0/debit/payment-qr/qr-mpm/status
+BCA_QRIS_PATH_ACCESS_TOKEN=/access-token/b2b
 ```
 
-### Potongan `config/bni.php` (versi baru)
+### Potongan `config/bca.php` (versi baru)
 
 ```php
 return [
-    'hostname' => env('BNI_HOSTNAME', 'api.bni-ecollection.com'),
-    'hostname_staging' => env('BNI_HOSTNAME_STAGING', 'apibeta.bni-ecollection.com'),
-    'port' => (int) env('BNI_PORT', 443),
-    'origin' => env('BNI_ORIGIN', 'your-origin'),
-    'client_id' => env('BNI_CLIENT_ID', '320'),
-    'timeout' => (int) env('BNI_TIMEOUT', 15),
-    'verify_ssl' => (bool) env('BNI_VERIFY_SSL', true),
+    'hostname' => env('BCA_HOSTNAME', 'api.bca-ecollection.com'),
+    'hostname_staging' => env('BCA_HOSTNAME_STAGING', 'apibeta.bca-ecollection.com'),
+    'port' => (int) env('BCA_PORT', 443),
+    'origin' => env('BCA_ORIGIN', 'your-origin'),
+    'client_id' => env('BCA_CLIENT_ID', '320'),
+    'timeout' => (int) env('BCA_TIMEOUT', 15),
+    'verify_ssl' => (bool) env('BCA_VERIFY_SSL', true),
 
-    'debug' => (bool) env('BNI_DEBUG', false),
+    'debug' => (bool) env('BCA_DEBUG', false),
 
     'snap' => [
-        'base_url' => env('BNI_SNAP_BASE_URL', 'https://merchant-api.qris-bni.com/apisnap'),
-        'base_url_staging' => env('BNI_SNAP_BASE_URL_STAGING', 'https://qris-merchant-api.spesandbox.com/apisnap'),
-        'version' => env('BNI_SNAP_VERSION', 'v1.0'),
-        'client_id' => env('BNI_SNAP_CLIENT_ID', env('BNI_CLIENT_ID')),
-        'client_key' => env('BNI_SNAP_CLIENT_KEY', env('BNI_CLIENT_ID')),
-        'client_secret' => env('BNI_SNAP_CLIENT_SECRET', ''),
-        'partner_id' => env('BNI_SNAP_PARTNER_ID', ''),
-        'private_key_path' => env('BNI_SNAP_PRIVATE_KEY_PATH', storage_path('app/bni/snap_private_key.pem')),
-        'public_key_path' => env('BNI_SNAP_PUBLIC_KEY_PATH', storage_path('app/bni/snap_public_key.pem')),
-        'signature_type' => (int) env('BNI_SNAP_SIGNATURE_TYPE', 1),
-        'timeout' => (int) env('BNI_SNAP_TIMEOUT', env('BNI_TIMEOUT', 15)),
-        'verify_ssl' => (bool) env('BNI_SNAP_VERIFY_SSL', env('BNI_VERIFY_SSL', true)),
+        'base_url' => env('BCA_SNAP_BASE_URL', 'https://merchant-api.qris-bca.com/apisnap'),
+        'base_url_staging' => env('BCA_SNAP_BASE_URL_STAGING', 'https://qris-merchant-api.spesandbox.com/apisnap'),
+        'version' => env('BCA_SNAP_VERSION', 'v1.0'),
+        'client_id' => env('BCA_SNAP_CLIENT_ID', env('BCA_CLIENT_ID')),
+        'client_key' => env('BCA_SNAP_CLIENT_KEY', env('BCA_CLIENT_ID')),
+        'client_secret' => env('BCA_SNAP_CLIENT_SECRET', ''),
+        'partner_id' => env('BCA_SNAP_PARTNER_ID', ''),
+        'private_key_path' => env('BCA_SNAP_PRIVATE_KEY_PATH', storage_path('app/bca/snap_private_key.pem')),
+        'public_key_path' => env('BCA_SNAP_PUBLIC_KEY_PATH', storage_path('app/bca/snap_public_key.pem')),
+        'signature_type' => (int) env('BCA_SNAP_SIGNATURE_TYPE', 1),
+        'timeout' => (int) env('BCA_SNAP_TIMEOUT', env('BCA_TIMEOUT', 15)),
+        'verify_ssl' => (bool) env('BCA_SNAP_VERIFY_SSL', env('BCA_VERIFY_SSL', true)),
     ],
 
     'routes' => [
-        'prefix' => env('BNI_ROUTE_PREFIX', ''),
+        'prefix' => env('BCA_ROUTE_PREFIX', ''),
         'middleware' => ['api'],
     ],
 
     'qris' => [
-        'merchant_id' => env('BNI_QRIS_MERCHANT_ID', ''),
-        'terminal_id' => env('BNI_QRIS_TERMINAL_ID', ''),
-        'path_access_token'  => env('BNI_QRIS_PATH_ACCESS_TOKEN', '/access-token/b2b'),
-        'path_generate_qr'   => env('BNI_QRIS_PATH_GENERATE_QR', '/v1.0/debit/payment-qr/qr-mpm'),
-        'path_query_payment' => env('BNI_QRIS_PATH_QUERY_PAYMENT', '/v1.0/debit/payment-qr/qr-mpm/status'),
+        'merchant_id' => env('BCA_QRIS_MERCHANT_ID', ''),
+        'terminal_id' => env('BCA_QRIS_TERMINAL_ID', ''),
+        'path_access_token'  => env('BCA_QRIS_PATH_ACCESS_TOKEN', '/access-token/b2b'),
+        'path_generate_qr'   => env('BCA_QRIS_PATH_GENERATE_QR', '/v1.0/debit/payment-qr/qr-mpm'),
+        'path_query_payment' => env('BCA_QRIS_PATH_QUERY_PAYMENT', '/v1.0/debit/payment-qr/qr-mpm/status'),
         // fallback lama
         'path_create_dynamic' => '/qris/create',
         'path_inquiry_status' => '/qris/inquiry',
     ],
 
     'schedule' => [
-        'enabled' => env('BNI_SCHEDULE_ENABLED', false),
-        'cron' => env('BNI_SCHEDULE_CRON', '*/5 * * * *'),
+        'enabled' => env('BCA_SCHEDULE_ENABLED', false),
+        'cron' => env('BCA_SCHEDULE_CRON', '*/5 * * * *'),
     ],
 ];
 ```
 
-> ⚠️ **Catatan:** Untuk VA / eCollection masih memakai mekanisme lama (BniEnc). SNAP BI khusus untuk channel `qris`.
+> ⚠️ **Catatan:** Untuk VA / eCollection masih memakai mekanisme lama (BcaEnc). SNAP BI khusus untuk channel `qris`.
 
 ---
 
@@ -130,24 +130,24 @@ return [
 
 | Class                      | Fungsi                                               |
 | -------------------------- | ---------------------------------------------------- |
-| `BaseClient`               | HTTP client, logger, routing ke host BNI (VA / SNAP) |
-| `BniVaClient`              | Integrasi BNI Virtual Account / eCollection          |
-| `BniQrisClient`            | Integrasi BNI QRIS SNAP BI (generate QR & inquiry)   |
-| `BniSnapAuth`              | Access Token B2B, X-SIGNATURE (HMAC / RSA)           |
-| `BniEnc`                   | Enkripsi / dekripsi payload BNI VA                   |
-| `BniPaymentLog`            | Audit trail request/response                         |
-| `BniBilling`               | Mirror data billing VA di DB                         |
-| Event `BniPaymentReceived` | Dikirim saat ada webhook payment                     |
-| Event `BniBillingPaid`     | Dikirim saat VA sukses dibayar                       |
-| Event `BniBillingExpired`  | Dikirim saat VA kedaluwarsa                          |
+| `BaseClient`               | HTTP client, logger, routing ke host BCA (VA / SNAP) |
+| `BcaVaClient`              | Integrasi BCA Virtual Account / eCollection          |
+| `BcaQrisClient`            | Integrasi BCA QRIS SNAP BI (generate QR & inquiry)   |
+| `BcaSnapAuth`              | Access Token B2B, X-SIGNATURE (HMAC / RSA)           |
+| `BcaEnc`                   | Enkripsi / dekripsi payload BCA VA                   |
+| `BcaPaymentLog`            | Audit trail request/response                         |
+| `BcaBilling`               | Mirror data billing VA di DB                         |
+| Event `BcaPaymentReceived` | Dikirim saat ada webhook payment                     |
+| Event `BcaBillingPaid`     | Dikirim saat VA sukses dibayar                       |
+| Event `BcaBillingExpired`  | Dikirim saat VA kedaluwarsa                          |
 
 ---
 
-## 🧾 Penggunaan BNI VA / eCollection
+## 🧾 Penggunaan BCA VA / eCollection
 
 ### 1. Persiapan data kredensial
 
-Untuk VA, kamu akan menerima dari BNI:
+Untuk VA, kamu akan menerima dari BCA:
 
 - `client_id`
 - `secret_key` (kadang disebut `client_secret` atau `api_key` di dokumen lama)
@@ -156,31 +156,31 @@ Untuk VA, kamu akan menerima dari BNI:
 **Saran:** simpan di `.env` kamu sendiri:
 
 ```env
-BNI_VA_CLIENT_ID=your_va_client_id
-BNI_VA_SECRET=your_va_secret_key
-BNI_VA_PREFIX=SAAS   # contoh prefix untuk nomor VA
+BCA_VA_CLIENT_ID=your_va_client_id
+BCA_VA_SECRET=your_va_secret_key
+BCA_VA_PREFIX=SAAS   # contoh prefix untuk nomor VA
 ```
 
 Dan di `config/services.php` (opsional):
 
 ```php
-'bni_va' => [
-    'client_id' => env('BNI_VA_CLIENT_ID', env('BNI_CLIENT_ID')),
-    'secret' => env('BNI_VA_SECRET', ''),
-    'prefix' => env('BNI_VA_PREFIX', ''),
+'bca_va' => [
+    'client_id' => env('BCA_VA_CLIENT_ID', env('BCA_CLIENT_ID')),
+    'secret' => env('BCA_VA_SECRET', ''),
+    'prefix' => env('BCA_VA_PREFIX', ''),
 ],
 ```
 
 ### 2. Membuat VA (Create Billing)
 
 ```php
-use ESolution\BNIPayment\Clients\BniVaClient;
+use ESolution\BCAPayment\Clients\BcaVaClient;
 
-$clientId = config('services.bni_va.client_id');   // atau config('bni.client_id')
-$secret   = config('services.bni_va.secret');
-$prefix   = config('services.bni_va.prefix', '');
+$clientId = config('services.bca_va.client_id');   // atau config('bca.client_id')
+$secret   = config('services.bca_va.secret');
+$prefix   = config('services.bca_va.prefix', '');
 
-$client = app(BniVaClient::class);
+$client = app(BcaVaClient::class);
 
 $response = $client->createVa([
     'type'           => 'createbilling',
@@ -199,8 +199,8 @@ $response = $client->createVa([
 Paket ini akan otomatis:
 
 - Meng-enkripsi payload
-- Memanggil endpoint BNI eCollection
-- Menyimpan / mengupdate data ke tabel `bni_billings` via model `BniBilling`:
+- Memanggil endpoint BCA eCollection
+- Menyimpan / mengupdate data ke tabel `bca_billings` via model `BcaBilling`:
   - `trx_id`
   - `virtual_account`
   - `trx_amount`
@@ -240,22 +240,22 @@ $paidAmt  = $response['payment_amount'] ?? null;
 
 ## 🔔 Webhook Payment Notification (VA)
 
-Paket ini menyediakan route webhook default untuk notifikasi pembayaran BNI VA.
+Paket ini menyediakan route webhook default untuk notifikasi pembayaran BCA VA.
 
 ### 1. Route
 
 Setelah publish config, route default:
 
 ```text
-POST /bni/va/payment-notification
+POST /bca/va/payment-notification
 ```
 
 Route ini:
 
 - Memverifikasi dan mendekripsi payload
-- Menyimpan log ke `bni_payment_logs`
-- Mengupdate status `BniBilling`
-- Mem-broadcast event `BniPaymentReceived`
+- Menyimpan log ke `bca_payment_logs`
+- Mengupdate status `BcaBilling`
+- Mem-broadcast event `BcaPaymentReceived`
 
 ### 2. Contoh Listener
 
@@ -263,8 +263,8 @@ Daftarkan listener di `EventServiceProvider`:
 
 ```php
 protected $listen = [
-    \ESolution\BNIPayment\Events\BniPaymentReceived::class => [
-        \App\Listeners\HandleBniPaymentReceived::class,
+    \ESolution\BCAPayment\Events\BcaPaymentReceived::class => [
+        \App\Listeners\HandleBcaPaymentReceived::class,
     ],
 ];
 ```
@@ -274,11 +274,11 @@ Contoh listener sederhana:
 ```php
 namespace App\Listeners;
 
-use ESolution\BNIPayment\Events\BniPaymentReceived;
+use ESolution\BCAPayment\Events\BcaPaymentReceived;
 
-class HandleBniPaymentReceived
+class HandleBcaPaymentReceived
 {
-    public function handle(BniPaymentReceived $event)
+    public function handle(BcaPaymentReceived $event)
     {
         $payload = $event->payload;
 
@@ -299,8 +299,8 @@ class HandleBniPaymentReceived
 Aktifkan scheduler di `.env`:
 
 ```env
-BNI_SCHEDULE_ENABLED=true
-BNI_SCHEDULE_CRON=*/5 * * * *   # setiap 5 menit
+BCA_SCHEDULE_ENABLED=true
+BCA_SCHEDULE_CRON=*/5 * * * *   # setiap 5 menit
 ```
 
 Tambahkan ke `app/Console/Kernel.php`:
@@ -308,8 +308,8 @@ Tambahkan ke `app/Console/Kernel.php`:
 ```php
 protected function schedule(Schedule $schedule)
 {
-    if (config('bni.schedule.enabled')) {
-        $schedule->command('bni:reconcile')->cron(config('bni.schedule.cron'));
+    if (config('bca.schedule.enabled')) {
+        $schedule->command('bca:reconcile')->cron(config('bca.schedule.cron'));
     }
 }
 ```
@@ -317,19 +317,19 @@ protected function schedule(Schedule $schedule)
 Jalankan manual:
 
 ```bash
-php artisan bni:reconcile
+php artisan bca:reconcile
 ```
 
 ---
 
-## 💳 Penggunaan BNI QRIS SNAP BI (MPM)
+## 💳 Penggunaan BCA QRIS SNAP BI (MPM)
 
 ### 1. Inisialisasi Client
 
 ```php
-use ESolution\BNIPayment\Clients\BniQrisClient;
+use ESolution\BCAPayment\Clients\BcaQrisClient;
 
-$qris = new BniQrisClient();
+$qris = new BcaQrisClient();
 ```
 
 ### 2. Generate Dynamic QR (MPM)
@@ -341,8 +341,8 @@ $response = $qris->generateQr([
         'value' => '15000.00',
         'currency' => 'IDR',
     ],
-    'merchantId'    => config('bni.qris.merchant_id'),
-    'terminalId'    => config('bni.qris.terminal_id'),
+    'merchantId'    => config('bca.qris.merchant_id'),
+    'terminalId'    => config('bca.qris.terminal_id'),
     'validityPeriod'=> '2025-12-31T23:59:00+07:00',
     'additionalInfo'=> [
         'additionalData' => 'Tagihan SaaS Desember 2025',
@@ -366,7 +366,7 @@ $response = $qris->queryPayment([
 $status = $response['responseCode'] ?? null;
 ```
 
-> `BniQrisClient::createDynamic()` dan `BniQrisClient::inquiryStatus()` masih ada sebagai alias untuk kompatibilitas mundur, namun disarankan pindah ke `generateQr()` dan `queryPayment()`.
+> `BcaQrisClient::createDynamic()` dan `BcaQrisClient::inquiryStatus()` masih ada sebagai alias untuk kompatibilitas mundur, namun disarankan pindah ke `generateQr()` dan `queryPayment()`.
 
 ---
 
@@ -382,16 +382,16 @@ Token disimpan di Laravel Cache.
 Jika ingin ambil manual:
 
 ```php
-use ESolution\BNIPayment\Services\BniSnapAuth;
+use ESolution\BCAPayment\Services\BcaSnapAuth;
 
-$token = BniSnapAuth::getAccessToken();
+$token = BcaSnapAuth::getAccessToken();
 ```
 
 ---
 
 ## 🔐 X-SIGNATURE (HMAC / RSA)
 
-Implementasi mengikuti dokumen **MPM – BNI QR ACQUIRING MERCHANT API SNAP BI v1.5.5**.
+Implementasi mengikuti dokumen **MPM – BCA QR ACQUIRING MERCHANT API SNAP BI v1.5.5**.
 
 ### Signature Type 1 – Symmetric (HMAC SHA512)
 
@@ -423,7 +423,7 @@ Header:
 
 - `X-SIGNATURE = base64(RSA-SHA256(privateKey, stringToSign))`
 
-Paket ini menangani detail tersebut secara otomatis lewat `BniSnapAuth::buildRequestSignature()` dan `BaseClient::snapRequest()`.
+Paket ini menangani detail tersebut secara otomatis lewat `BcaSnapAuth::buildRequestSignature()` dan `BaseClient::snapRequest()`.
 
 ---
 
@@ -438,8 +438,8 @@ Atau dari Tinker:
 ```bash
 php artisan tinker
 
->>> app(ESolution\BNIPayment\Clients\BniVaClient::class)->createVa([...]);
->>> app(ESolution\BNIPayment\Clients\BniQrisClient::class)->generateQr([...]);
+>>> app(ESolution\BCAPayment\Clients\BcaVaClient::class)->createVa([...]);
+>>> app(ESolution\BCAPayment\Clients\BcaQrisClient::class)->generateQr([...]);
 ```
 
 ---

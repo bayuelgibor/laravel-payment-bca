@@ -1,22 +1,22 @@
 <?php
 
-namespace ESolution\BNIPayment\Services;
+namespace ESolution\BCAPayment\Services;
 
 use Carbon\CarbonImmutable;
-use ESolution\BNIPayment\Models\BniBilling;
-use ESolution\BNIPayment\Clients\BniVaClient;
-use ESolution\BNIPayment\Exceptions\BniApiException;
-use ESolution\BNIPayment\Events\BniBillingPaid;
-use ESolution\BNIPayment\Events\BniBillingExpired;
+use ESolution\BCAPayment\Models\BcaBilling;
+use ESolution\BCAPayment\Clients\BcaVaClient;
+use ESolution\BCAPayment\Exceptions\BcaApiException;
+use ESolution\BCAPayment\Events\BcaBillingPaid;
+use ESolution\BCAPayment\Events\BcaBillingExpired;
 
 class Reconciler
 {
-    public function __construct(protected BniVaClient $va) {}
+    public function __construct(protected BcaVaClient $va) {}
 
     public function reconcile(int $limit = 100, $clientId = '', $prefix = '', $secret = ''): array
     {
         $now = CarbonImmutable::now();
-        $targets = BniBilling::whereNull('paid_at')
+        $targets = BcaBilling::whereNull('paid_at')
             ->where(function ($q) use ($now) {
                 $q->whereNull('expired_at')->orWhere('expired_at', '>', $now->subDay());
             })
@@ -63,12 +63,12 @@ class Reconciler
                 $bill->save();
 
                 if (!$wasPaid && $bill->paid_at) {
-                    event(new BniBillingPaid($bill));
+                    event(new BcaBillingPaid($bill));
                 }
                 if (!$wasExpired && $bill->expired_at && !$bill->paid_at) {
-                    event(new BniBillingExpired($bill));
+                    event(new BcaBillingExpired($bill));
                 }
-            } catch (BniApiException $e) {
+            } catch (BcaApiException $e) {
                 $results['errors']++;
             }
         }

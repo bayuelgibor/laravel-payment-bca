@@ -1,8 +1,8 @@
 <?php
 
-namespace ESolution\BNIPayment\Enums;
+namespace ESolution\BCAPayment\Enums;
 
-enum BniCode: string
+enum BcaCode: string
 {
     case SUCCESS = '000';
     case INCOMPLETE_INVALID_PARAMS = '001';
@@ -40,7 +40,7 @@ enum BniCode: string
 
     public static function describe(string $code): string
     {
-        return match($code) {
+        return match ($code) {
             self::SUCCESS->value => 'Success',
             self::INCOMPLETE_INVALID_PARAMS->value => 'Incomplete/invalid Parameter(s).',
             self::IP_OR_CLIENTID_INVALID->value => 'IP address not allowed or wrong Client ID.',

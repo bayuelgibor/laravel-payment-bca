@@ -1,12 +1,12 @@
 <?php
 
-namespace ESolution\BNIPayment\Models;
+namespace ESolution\BCAPayment\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-class BniPaymentLog extends Model
+class BcaPaymentLog extends Model
 {
-    protected $table = 'bni_payment_logs';
+    protected $table = 'bca_payment_logs';
 
     protected $fillable = [
         'channel',

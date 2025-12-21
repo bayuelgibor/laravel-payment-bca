@@ -1,19 +1,19 @@
 <?php
 
-namespace ESolution\BNIPayment\Tests;
+namespace ESolution\BCAPayment\Tests;
 
 use Orchestra\Testbench\TestCase;
 use Illuminate\Support\Facades\Http;
-use ESolution\BNIPayment\BNIPaymentServiceProvider;
-use ESolution\BNIPayment\Clients\BniVaClient;
-use ESolution\BNIPayment\Exceptions\BniApiException;
-use ESolution\BNIPayment\Models\BniPaymentLog;
+use ESolution\BCAPayment\BCAPaymentServiceProvider;
+use ESolution\BCAPayment\Clients\BcaVaClient;
+use ESolution\BCAPayment\Exceptions\BcaApiException;
+use ESolution\BCAPayment\Models\BcaPaymentLog;
 
-class BniVaClientTest extends TestCase
+class BcaVaClientTest extends TestCase
 {
     protected function getPackageProviders($app)
     {
-        return [BNIPaymentServiceProvider::class];
+        return [BCAPaymentServiceProvider::class];
     }
 
     protected function defineEnvironment($app)
@@ -24,9 +24,9 @@ class BniVaClientTest extends TestCase
             'database' => ':memory:',
             'prefix' => '',
         ]);
-        $app['config']->set('bni.hostname', 'api.example.test');
-        $app['config']->set('bni.port', 443);
-        $app['config']->set('bni.origin', 'test-origin');
+        $app['config']->set('bca.hostname', 'api.example.test');
+        $app['config']->set('bca.port', 443);
+        $app['config']->set('bca.origin', 'test-origin');
     }
 
     protected function defineDatabaseMigrations()
@@ -37,7 +37,7 @@ class BniVaClientTest extends TestCase
     public function test_create_billing_success_is_logged()
     {
         Http::fake(['*' => Http::response(['status' => '000', 'data' => ['virtual_account' => '8001', 'trx_id' => 'INV1']], 200)]);
-        $client = $this->app->make(BniVaClient::class);
+        $client = $this->app->make(BcaVaClient::class);
         $res = $client->createBilling([
             'type' => 'createbilling',
             'client_id' => '320',
@@ -47,8 +47,8 @@ class BniVaClientTest extends TestCase
             'customer_name' => 'Tester',
         ]);
         $this->assertEquals('000', $res['status']);
-        $this->assertDatabaseCount('bni_api_calls', 1);
-        $log = BniPaymentLog::first();
+        $this->assertDatabaseCount('bca_api_calls', 1);
+        $log = BcaPaymentLog::first();
         $this->assertEquals('va', $log->channel);
         $this->assertEquals('/customer/ecollection/create', $log->endpoint);
         $this->assertEquals(200, $log->http_status);
@@ -57,9 +57,9 @@ class BniVaClientTest extends TestCase
     public function test_create_billing_error_throws_exception_and_logged()
     {
         Http::fake(['*' => Http::response(['status' => '101'], 200)]);
-        $this->expectException(BniApiException::class);
+        $this->expectException(BcaApiException::class);
 
-        $client = $this->app->make(BniVaClient::class);
+        $client = $this->app->make(BcaVaClient::class);
         try {
             $client->createBilling([
                 'type' => 'createbilling',
@@ -69,9 +69,9 @@ class BniVaClientTest extends TestCase
                 'billing_type' => 'c',
                 'customer_name' => 'Tester',
             ]);
-        } catch (BniApiException $e) {
-            $this->assertEquals('101', $e->bniCode);
-            $this->assertDatabaseCount('bni_api_calls', 1);
+        } catch (BcaApiException $e) {
+            $this->assertEquals('101', $e->bcaCode);
+            $this->assertDatabaseCount('bca_api_calls', 1);
             throw $e;
         }
     }
@@ -79,7 +79,7 @@ class BniVaClientTest extends TestCase
     public function test_update_billing_success_is_logged()
     {
         Http::fake(['*' => Http::response(['status' => '000', 'data' => ['virtual_account' => '8320', 'trx_id' => 'INV1']], 200)]);
-        $client = $this->app->make(BniVaClient::class);
+        $client = $this->app->make(BcaVaClient::class);
         $res = $client->updateBilling([
             'client_id' => '320',
             'trx_id' => 'INV1',
@@ -88,8 +88,8 @@ class BniVaClientTest extends TestCase
             'type' => 'updatebilling',
         ]);
         $this->assertEquals('000', $res['status']);
-        $this->assertDatabaseCount('bni_api_calls', 1);
-        $log = BniPaymentLog::first();
+        $this->assertDatabaseCount('bca_api_calls', 1);
+        $log = BcaPaymentLog::first();
         $this->assertEquals('/customer/ecollection/update', $log->endpoint);
         $this->assertEquals('PUT', $log->method);
     }
@@ -97,8 +97,8 @@ class BniVaClientTest extends TestCase
     public function test_update_billing_error_throws_exception_and_logged()
     {
         Http::fake(['*' => Http::response(['status' => '101'], 200)]);
-        $this->expectException(BniApiException::class);
-        $client = $this->app->make(BniVaClient::class);
+        $this->expectException(BcaApiException::class);
+        $client = $this->app->make(BcaVaClient::class);
         try {
             $client->updateBilling([
                 'client_id' => '320',
@@ -107,9 +107,9 @@ class BniVaClientTest extends TestCase
                 'customer_name' => 'Tester',
                 'type' => 'updatebilling',
             ]);
-        } catch (BniApiException $e) {
-            $this->assertEquals('101', $e->bniCode);
-            $this->assertDatabaseCount('bni_api_calls', 1);
+        } catch (BcaApiException $e) {
+            $this->assertEquals('101', $e->bcaCode);
+            $this->assertDatabaseCount('bca_api_calls', 1);
             throw $e;
         }
     }
@@ -117,11 +117,11 @@ class BniVaClientTest extends TestCase
     public function test_inquiry_billing_success_is_logged()
     {
         Http::fake(['*' => Http::response(['status' => '000', 'data' => ['trx_id' => 'INV1', 'virtual_account' => '8001']], 200)]);
-        $client = $this->app->make(BniVaClient::class);
+        $client = $this->app->make(BcaVaClient::class);
         $res = $client->inquiryBilling('INV1');
         $this->assertEquals('000', $res['status']);
-        $this->assertDatabaseCount('bni_api_calls', 1);
-        $log = BniPaymentLog::first();
+        $this->assertDatabaseCount('bca_api_calls', 1);
+        $log = BcaPaymentLog::first();
         $this->assertEquals('/customer/ecollection/inquiry', $log->endpoint);
         $this->assertEquals('POST', $log->method);
     }
@@ -129,13 +129,13 @@ class BniVaClientTest extends TestCase
     public function test_inquiry_billing_error_throws_exception_and_logged()
     {
         Http::fake(['*' => Http::response(['status' => '101'], 200)]);
-        $this->expectException(BniApiException::class);
-        $client = $this->app->make(BniVaClient::class);
+        $this->expectException(BcaApiException::class);
+        $client = $this->app->make(BcaVaClient::class);
         try {
             $client->inquiryBilling('INV404');
-        } catch (BniApiException $e) {
-            $this->assertEquals('101', $e->bniCode);
-            $this->assertDatabaseCount('bni_api_calls', 1);
+        } catch (BcaApiException $e) {
+            $this->assertEquals('101', $e->bcaCode);
+            $this->assertDatabaseCount('bca_api_calls', 1);
             throw $e;
         }
     }

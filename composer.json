@@ -1,6 +1,6 @@
 {
-  "name": "elgibor-solution/laravel-payment-bni",
-  "description": "Laravel package for BNI eCollection (VA) & QRIS with auditing, granular errors, tests & Postman.",
+  "name": "elgibor-solution/laravel-payment-bca",
+  "description": "Laravel package for BCA eCollection (VA) & QRIS with auditing, granular errors, tests & Postman.",
   "type": "library",
   "license": "Apache-2.0",
   "authors": [
@@ -22,18 +22,18 @@
   },
   "autoload": {
     "psr-4": {
-      "ESolution\\BNIPayment\\": "src/"
+      "ESolution\\BCAPayment\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "ESolution\\BNIPayment\\Tests\\": "tests/"
+      "ESolution\\BCAPayment\\Tests\\": "tests/"
     }
   },
   "extra": {
     "laravel": {
       "providers": [
-        "ESolution\\BNIPayment\\BNIPaymentServiceProvider"
+        "ESolution\\BCAPayment\\BCAPaymentServiceProvider"
       ]
     }
   },
